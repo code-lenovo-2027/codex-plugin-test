@@ -1,2 +1,38 @@
 # codex-plugin-test
-Private test repository for verifying the Codex GitHub plugin connection.
+
+这是一个用于验证 Codex GitHub 插件连接和读写能力的私有测试仓库。
+
+## 当前项目：我的待办清单
+
+一个纯前端待办清单网页，不需要安装依赖。
+
+### 功能
+
+- 添加待办事项
+- 勾选完成 / 取消完成
+- 按全部、未完成、已完成筛选
+- 删除单条任务
+- 清除所有已完成任务
+- 显示完成进度
+- 使用浏览器 `localStorage` 自动保存数据
+
+### 文件结构
+
+```text
+.
+├── index.html   # 页面结构
+├── style.css    # 页面样式
+├── app.js       # 交互逻辑
+└── README.md    # 项目说明
+```
+
+### 如何预览
+
+直接用浏览器打开 `index.html` 即可。
+
+### 用于测试的 GitHub 操作
+
+- 通过 Codex GitHub 插件一次性提交多个文件
+- 读取仓库文件并核对内容
+- 后续可创建 Issue，测试修改和关闭问题
+- 后续可开启 GitHub Pages，在线访问这个网页
