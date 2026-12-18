@@ -7,13 +7,44 @@
       name="description"
       content="一个用于测试 Codex GitHub 插件的本地待办清单网页。"
     />
+    <meta name="theme-color" content="#f4f7fb" />
     <title>我的待办清单</title>
+    <script>
+      (function () {
+        var key = "codex-plugin-test-theme";
+        var theme;
+        try {
+          theme = localStorage.getItem(key);
+        } catch (error) {
+          theme = null;
+        }
+        if (theme !== "dark" && theme !== "light") {
+          theme =
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
     <main class="app">
       <header class="hero">
-        <p class="eyebrow">GITHUB PLUGIN TEST</p>
+        <div class="hero-bar">
+          <p class="eyebrow">GITHUB PLUGIN TEST</p>
+          <button
+            type="button"
+            id="theme-toggle"
+            class="theme-toggle"
+            aria-label="切换到深色模式"
+          >
+            <span id="theme-icon" class="theme-icon" aria-hidden="true">☾</span>
+            <span id="theme-label">深色模式</span>
+          </button>
+        </div>
         <h1>我的待办清单</h1>
         <p class="subtitle">
           添加任务，完成后勾选。数据会保存在当前浏览器中，刷新页面也不会丢失。

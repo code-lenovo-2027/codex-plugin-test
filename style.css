@@ -1,16 +1,66 @@
 :root {
+  color-scheme: light;
   --bg: #f4f7fb;
+  --glow-1: rgba(37, 99, 235, 0.16);
+  --glow-2: rgba(14, 165, 233, 0.14);
   --panel: rgba(255, 255, 255, 0.92);
+  --panel-border: rgba(255, 255, 255, 0.9);
+  --surface: #ffffff;
+  --surface-hover: #ffffff;
   --text: #172033;
   --muted: #64748b;
   --border: #e2e8f0;
+  --border-hover: #cbd5e1;
   --primary: #2563eb;
   --primary-dark: #1d4ed8;
   --primary-soft: #dbeafe;
+  --button-bg: #2563eb;
+  --button-hover: #1d4ed8;
+  --button-text: #ffffff;
+  --focus-ring: rgba(37, 99, 235, 0.14);
+  --segment-bg: #eef2f7;
+  --segment-active: #ffffff;
+  --segment-shadow: 0 1px 5px rgba(15, 23, 42, 0.1);
+  --progress-bg: #e8eef7;
+  --progress-start: #3b82f6;
+  --progress-end: #0ea5e9;
   --success: #15803d;
   --danger: #dc2626;
+  --danger-soft: #fee2e2;
   --shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
   --radius: 20px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b1120;
+  --glow-1: rgba(59, 130, 246, 0.2);
+  --glow-2: rgba(14, 165, 233, 0.15);
+  --panel: rgba(15, 23, 42, 0.88);
+  --panel-border: rgba(148, 163, 184, 0.18);
+  --surface: #111c31;
+  --surface-hover: #15233d;
+  --text: #e5edf9;
+  --muted: #94a3b8;
+  --border: #263247;
+  --border-hover: #3b4d69;
+  --primary: #60a5fa;
+  --primary-dark: #93c5fd;
+  --primary-soft: rgba(96, 165, 250, 0.16);
+  --button-bg: #2563eb;
+  --button-hover: #3b82f6;
+  --button-text: #ffffff;
+  --focus-ring: rgba(96, 165, 250, 0.22);
+  --segment-bg: #0f172a;
+  --segment-active: #1e293b;
+  --segment-shadow: 0 1px 5px rgba(0, 0, 0, 0.28);
+  --progress-bg: #1e293b;
+  --progress-start: #60a5fa;
+  --progress-end: #38bdf8;
+  --success: #4ade80;
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.16);
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.38);
 }
 
 * {
@@ -24,9 +74,12 @@ body {
     Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   color: var(--text);
   background:
-    radial-gradient(circle at 12% 10%, rgba(37, 99, 235, 0.16), transparent 32%),
-    radial-gradient(circle at 88% 0%, rgba(14, 165, 233, 0.14), transparent 30%),
+    radial-gradient(circle at 12% 10%, var(--glow-1), transparent 32%),
+    radial-gradient(circle at 88% 0%, var(--glow-2), transparent 30%),
     var(--bg);
+  transition:
+    color 0.25s ease,
+    background-color 0.25s ease;
 }
 
 button,
@@ -48,12 +101,53 @@ button {
   margin-bottom: 28px;
 }
 
+.hero-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
 .eyebrow {
-  margin: 0 0 12px;
+  margin: 0;
   color: var(--primary);
   font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.18em;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  background: var(--surface);
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    transform 0.15s ease;
+}
+
+.theme-toggle:hover {
+  border-color: var(--border-hover);
+  background: var(--surface-hover);
+}
+
+.theme-toggle:active {
+  transform: translateY(1px);
+}
+
+.theme-icon {
+  font-size: 1rem;
+  line-height: 1;
 }
 
 .hero h1 {
@@ -72,7 +166,7 @@ button {
 
 .panel {
   padding: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--panel-border);
   border-radius: var(--radius);
   background: var(--panel);
   box-shadow: var(--shadow);
@@ -92,7 +186,7 @@ button {
   border-radius: 12px;
   outline: none;
   color: var(--text);
-  background: #fff;
+  background: var(--surface);
   transition:
     border-color 0.2s ease,
     box-shadow 0.2s ease;
@@ -100,15 +194,15 @@ button {
 
 .todo-form input:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14);
+  box-shadow: 0 0 0 4px var(--focus-ring);
 }
 
 .todo-form button {
   padding: 0 22px;
   border: 0;
   border-radius: 12px;
-  color: #fff;
-  background: var(--primary);
+  color: var(--button-text);
+  background: var(--button-bg);
   font-weight: 700;
   transition:
     transform 0.15s ease,
@@ -116,7 +210,7 @@ button {
 }
 
 .todo-form button:hover {
-  background: var(--primary-dark);
+  background: var(--button-hover);
 }
 
 .todo-form button:active {
@@ -136,7 +230,7 @@ button {
   gap: 4px;
   padding: 4px;
   border-radius: 10px;
-  background: #eef2f7;
+  background: var(--segment-bg);
 }
 
 .filter {
@@ -155,8 +249,8 @@ button {
 
 .filter.active {
   color: var(--primary-dark);
-  background: #fff;
-  box-shadow: 0 1px 5px rgba(15, 23, 42, 0.1);
+  background: var(--segment-active);
+  box-shadow: var(--segment-shadow);
 }
 
 .clear-btn {
@@ -170,7 +264,7 @@ button {
 }
 
 .clear-btn:hover:not(:disabled) {
-  background: #fee2e2;
+  background: var(--danger-soft);
 }
 
 .clear-btn:disabled {
@@ -194,14 +288,14 @@ button {
   height: 8px;
   overflow: hidden;
   border-radius: 999px;
-  background: #e8eef7;
+  background: var(--progress-bg);
 }
 
 .progress-bar {
   width: 0;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #3b82f6, #0ea5e9);
+  background: linear-gradient(90deg, var(--progress-start), var(--progress-end));
   transition: width 0.25s ease;
 }
 
@@ -220,14 +314,14 @@ button {
   padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
   transition:
     border-color 0.2s ease,
     transform 0.15s ease;
 }
 
 .todo-item:hover {
-  border-color: #cbd5e1;
+  border-color: var(--border-hover);
   transform: translateY(-1px);
 }
 
@@ -263,7 +357,7 @@ button {
 
 .delete-btn:hover {
   color: var(--danger);
-  background: #fee2e2;
+  background: var(--danger-soft);
 }
 
 .empty-state {
@@ -295,7 +389,7 @@ button {
 }
 
 :focus-visible {
-  outline: 3px solid rgba(37, 99, 235, 0.3);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 

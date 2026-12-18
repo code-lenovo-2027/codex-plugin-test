@@ -1,4 +1,5 @@
 const STORAGE_KEY = "codex-plugin-test-todos";
+const THEME_KEY = "codex-plugin-test-theme";
 
 const DEFAULT_TODOS = [
   {
@@ -23,6 +24,10 @@ const progressBar = document.querySelector("#progress-bar");
 const progressTrack = document.querySelector("#progress-track");
 const clearCompletedButton = document.querySelector("#clear-completed");
 const filterButtons = Array.from(document.querySelectorAll(".filter"));
+const themeToggle = document.querySelector("#theme-toggle");
+const themeIcon = document.querySelector("#theme-icon");
+const themeLabel = document.querySelector("#theme-label");
+const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 
 let currentFilter = "all";
 let todos = loadTodos();
@@ -71,6 +76,41 @@ function saveTodos() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
   } catch {
     // 浏览器禁用本地存储时，页面仍可正常使用。
+  }
+}
+
+function currentTheme() {
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+}
+
+function applyTheme(theme, persist) {
+  const normalizedTheme = theme === "dark" ? "dark" : "light";
+  const isDark = normalizedTheme === "dark";
+
+  document.documentElement.dataset.theme = normalizedTheme;
+
+  if (themeIcon) {
+    themeIcon.textContent = isDark ? "☀" : "☾";
+  }
+  if (themeLabel) {
+    themeLabel.textContent = isDark ? "浅色模式" : "深色模式";
+  }
+  if (themeToggle) {
+    themeToggle.setAttribute(
+      "aria-label",
+      isDark ? "切换到浅色模式" : "切换到深色模式",
+    );
+  }
+  if (themeColorMeta) {
+    themeColorMeta.setAttribute("content", isDark ? "#0b1120" : "#f4f7fb");
+  }
+
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_KEY, normalizedTheme);
+    } catch {
+      // 浏览器禁用本地存储时，主题仍可在当前页面切换。
+    }
   }
 }
 
@@ -212,4 +252,11 @@ clearCompletedButton.addEventListener("click", () => {
   render();
 });
 
+if (themeToggle) {
+  themeToggle.addEventListener("click", () => {
+    applyTheme(currentTheme() === "dark" ? "light" : "dark", true);
+  });
+}
+
+applyTheme(currentTheme(), false);
 render();
