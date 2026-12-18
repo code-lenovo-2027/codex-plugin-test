@@ -228,6 +228,108 @@ function reminderStatusClass(ms, now) {
   return "";
 }
 
+function formatIcsDateTime(date) {
+  return `${date.getUTCFullYear()}${pad2(date.getUTCMonth() + 1)}${pad2(
+    date.getUTCDate(),
+  )}T${pad2(date.getUTCHours())}${pad2(date.getUTCMinutes())}${pad2(
+    date.getUTCSeconds(),
+  )}Z`;
+}
+
+function escapeIcsText(value) {
+  return String(value)
+    .replace(/\\/g, "\\\\")
+    .replace(/\r\n|\r|\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
+}
+
+function foldIcsLine(line) {
+  if (typeof TextEncoder === "undefined") {
+    return line;
+  }
+
+  const encoder = new TextEncoder();
+  const maxBytes = 73;
+  const parts = [];
+  let current = "";
+  let currentBytes = 0;
+
+  for (const char of line) {
+    const charBytes = encoder.encode(char).length;
+    if (current.length > 0 && currentBytes + charBytes > maxBytes) {
+      parts.push(current);
+      current = ` ${char}`;
+      currentBytes = 1 + charBytes;
+    } else {
+      current += char;
+      currentBytes += charBytes;
+    }
+  }
+
+  parts.push(current);
+  return parts.join("\r\n");
+}
+
+function buildCalendarFile(todo) {
+  const start = new Date(todo.reminderAt);
+  if (!todo.reminderAt || Number.isNaN(start.getTime())) {
+    return "";
+  }
+
+  const end = new Date(start.getTime() + 30 * 60 * 1000);
+  const summary = escapeIcsText(todo.text);
+  const description = escapeIcsText("来自「我的待办清单」的提醒");
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Codex Todo List//CN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${todo.id}@codex-plugin-test`,
+    `DTSTAMP:${formatIcsDateTime(new Date())}`,
+    `DTSTART:${formatIcsDateTime(start)}`,
+    `DTEND:${formatIcsDateTime(end)}`,
+    `SUMMARY:${summary}`,
+    `DESCRIPTION:${description}`,
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${summary}`,
+    "TRIGGER:PT0M",
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ];
+
+  return `${lines.map(foldIcsLine).join("\r\n")}\r\n`;
+}
+
+function downloadTodoCalendar(todo) {
+  const content = buildCalendarFile(todo);
+  if (!content) {
+    return false;
+  }
+
+  const blob = new Blob([content], {
+    type: "text/calendar;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const safeId =
+    String(todo.id)
+      .replace(/[^a-zA-Z0-9_-]/g, "_")
+      .slice(0, 40) || "reminder";
+
+  link.href = url;
+  link.download = `todo-reminder-${safeId}.ics`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return true;
+}
+
 function currentTheme() {
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
@@ -519,7 +621,29 @@ function render() {
     reminderBadge.className = "todo-reminder-badge";
     reminderBadge.dataset.reminderId = todo.id;
 
-    reminderRow.append(reminderLabel, reminderEditor, reminderBadge);
+    const calendarButton = document.createElement("button");
+    calendarButton.type = "button";
+    calendarButton.className = "calendar-btn";
+    calendarButton.dataset.action = "calendar";
+    calendarButton.dataset.id = todo.id;
+    calendarButton.textContent = "加入手机日历";
+
+    if (!todo.reminderAt) {
+      calendarButton.disabled = true;
+      calendarButton.title = "请先设置提醒时间";
+    } else if (todo.completed) {
+      calendarButton.disabled = true;
+      calendarButton.title = "任务已完成";
+    } else {
+      calendarButton.title = "下载 .ics 日历文件，打开后可添加到手机系统日历";
+    }
+
+    reminderRow.append(
+      reminderLabel,
+      reminderEditor,
+      reminderBadge,
+      calendarButton,
+    );
     item.append(main, reminderRow);
     list.append(item);
   }
@@ -608,6 +732,26 @@ list.addEventListener("change", (event) => {
 });
 
 list.addEventListener("click", (event) => {
+  const calendarButton = event.target.closest('button[data-action="calendar"]');
+  if (calendarButton) {
+    const todo = todos.find((item) => item.id === calendarButton.dataset.id);
+    if (!todo || !todo.reminderAt) {
+      return;
+    }
+
+    if (downloadTodoCalendar(todo)) {
+      calendarButton.textContent = "已生成 ✓";
+      calendarButton.disabled = true;
+      setTimeout(() => {
+        if (calendarButton.isConnected) {
+          calendarButton.textContent = "加入手机日历";
+          calendarButton.disabled = false;
+        }
+      }, 1800);
+    }
+    return;
+  }
+
   const deleteButton = event.target.closest(
     'button[data-action="delete"]',
   );
