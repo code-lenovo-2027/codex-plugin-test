@@ -6,11 +6,15 @@ const DEFAULT_TODOS = [
     id: "sample-1",
     text: "试着添加一条自己的待办",
     completed: false,
+    reminderAt: null,
+    reminded: false,
   },
   {
     id: "sample-2",
     text: "完成后勾选左侧复选框",
     completed: false,
+    reminderAt: null,
+    reminded: false,
   },
 ];
 
@@ -28,15 +32,39 @@ const themeToggle = document.querySelector("#theme-toggle");
 const themeIcon = document.querySelector("#theme-icon");
 const themeLabel = document.querySelector("#theme-label");
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+const reminderInput = document.querySelector("#reminder-input");
+const currentTime = document.querySelector("#current-time");
+const currentDate = document.querySelector("#current-date");
+const nextReminderTitle = document.querySelector("#next-reminder-title");
+const nextReminderMeta = document.querySelector("#next-reminder-meta");
+const notificationToggle = document.querySelector("#notification-toggle");
+const reminderToast = document.querySelector("#reminder-toast");
+const reminderToastText = document.querySelector("#reminder-toast-text");
+const reminderCompleteButton = document.querySelector("#reminder-complete");
+const reminderSnoozeButton = document.querySelector("#reminder-snooze");
+const reminderDismissButton = document.querySelector("#reminder-dismiss");
 
 let currentFilter = "all";
 let todos = loadTodos();
+let activeReminderId = null;
 
 function createId() {
   if (globalThis.crypto && typeof globalThis.crypto.randomUUID === "function") {
     return globalThis.crypto.randomUUID();
   }
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function pad2(value) {
+  return String(value).padStart(2, "0");
+}
+
+function normalizeReminderAt(value) {
+  if (!value) {
+    return null;
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 function normalizeTodo(item, index) {
@@ -48,6 +76,8 @@ function normalizeTodo(item, index) {
     text:
       item && typeof item.text === "string" ? item.text.slice(0, 120) : "",
     completed: Boolean(item && item.completed),
+    reminderAt: normalizeReminderAt(item && item.reminderAt),
+    reminded: Boolean(item && item.reminded),
   };
 }
 
@@ -77,6 +107,125 @@ function saveTodos() {
   } catch {
     // 浏览器禁用本地存储时，页面仍可正常使用。
   }
+}
+
+function toDateTimeLocalValue(value) {
+  if (!value) {
+    return "";
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(
+    date.getDate(),
+  )}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+function parseReminderInput(value) {
+  if (!value) {
+    return null;
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function formatClock(date) {
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(
+    date.getSeconds(),
+  )}`;
+}
+
+function formatDate(date) {
+  const weekdays = [
+    "星期日",
+    "星期一",
+    "星期二",
+    "星期三",
+    "星期四",
+    "星期五",
+    "星期六",
+  ];
+  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 ${
+    weekdays[date.getDay()]
+  }`;
+}
+
+function formatReminderTime(ms, now) {
+  const target = new Date(ms);
+  if (Number.isNaN(target.getTime())) {
+    return "";
+  }
+  const nowDate = new Date(now);
+  const startOfToday = new Date(
+    nowDate.getFullYear(),
+    nowDate.getMonth(),
+    nowDate.getDate(),
+  ).getTime();
+  const startOfTarget = new Date(
+    target.getFullYear(),
+    target.getMonth(),
+    target.getDate(),
+  ).getTime();
+  const dayDiff = Math.round((startOfTarget - startOfToday) / 86400000);
+  const hm = `${pad2(target.getHours())}:${pad2(target.getMinutes())}`;
+
+  if (dayDiff === 0) {
+    return `今天 ${hm}`;
+  }
+  if (dayDiff === 1) {
+    return `明天 ${hm}`;
+  }
+  if (dayDiff === -1) {
+    return `昨天 ${hm}`;
+  }
+  if (target.getFullYear() === nowDate.getFullYear()) {
+    return `${target.getMonth() + 1}月${target.getDate()}日 ${hm}`;
+  }
+  return `${target.getFullYear()}年${target.getMonth() + 1}月${target.getDate()}日 ${hm}`;
+}
+
+function formatRelativeTime(ms, now) {
+  const diff = ms - now;
+
+  if (diff <= 0) {
+    const overdue = -diff;
+    if (overdue < 60000) {
+      return "已到提醒时间";
+    }
+    if (overdue < 3600000) {
+      return `已逾期 ${Math.floor(overdue / 60000)} 分钟`;
+    }
+    if (overdue < 86400000) {
+      return `已逾期 ${Math.floor(overdue / 3600000)} 小时`;
+    }
+    return `已逾期 ${Math.floor(overdue / 86400000)} 天`;
+  }
+
+  if (diff < 60000) {
+    return "即将提醒";
+  }
+  if (diff < 3600000) {
+    return `还有 ${Math.ceil(diff / 60000)} 分钟`;
+  }
+  if (diff < 86400000) {
+    const hours = Math.floor(diff / 3600000);
+    const minutes = Math.floor((diff % 3600000) / 60000);
+    return minutes === 0
+      ? `还有 ${hours} 小时`
+      : `还有 ${hours} 小时 ${minutes} 分钟`;
+  }
+  return `还有 ${Math.ceil(diff / 86400000)} 天`;
+}
+
+function reminderStatusClass(ms, now) {
+  if (ms <= now) {
+    return "overdue";
+  }
+  if (ms - now <= 30 * 60 * 1000) {
+    return "soon";
+  }
+  return "";
 }
 
 function currentTheme() {
@@ -114,6 +263,177 @@ function applyTheme(theme, persist) {
   }
 }
 
+function updateClock() {
+  const now = new Date();
+  if (currentTime) {
+    currentTime.textContent = formatClock(now);
+  }
+  if (currentDate) {
+    currentDate.textContent = formatDate(now);
+  }
+}
+
+function getNextReminder(now) {
+  const pending = todos
+    .filter((todo) => !todo.completed && todo.reminderAt)
+    .map((todo) => ({
+      todo,
+      ms: new Date(todo.reminderAt).getTime(),
+    }))
+    .filter((entry) => Number.isFinite(entry.ms))
+    .sort((left, right) => left.ms - right.ms);
+
+  return pending[0] || null;
+}
+
+function updateNextReminder() {
+  if (!nextReminderTitle || !nextReminderMeta) {
+    return;
+  }
+
+  const now = Date.now();
+  const next = getNextReminder(now);
+
+  if (!next) {
+    nextReminderTitle.textContent = "暂无待办提醒";
+    nextReminderMeta.textContent = "添加任务时可以设置提醒时间";
+    nextReminderMeta.className = "next-reminder-meta";
+    return;
+  }
+
+  nextReminderTitle.textContent = next.todo.text;
+  nextReminderMeta.textContent = `${formatReminderTime(next.ms, now)} · ${formatRelativeTime(
+    next.ms,
+    now,
+  )}`;
+  const status = reminderStatusClass(next.ms, now);
+  nextReminderMeta.className = `next-reminder-meta${
+    status ? ` ${status}` : ""
+  }`;
+}
+
+function updateTaskReminderTimes() {
+  const now = Date.now();
+  for (const badge of document.querySelectorAll("[data-reminder-id]")) {
+    const todo = todos.find((item) => item.id === badge.dataset.reminderId);
+    if (!todo || !todo.reminderAt) {
+      badge.className = "todo-reminder-badge";
+      badge.textContent = "";
+      continue;
+    }
+
+    const ms = new Date(todo.reminderAt).getTime();
+    if (!Number.isFinite(ms)) {
+      badge.className = "todo-reminder-badge";
+      badge.textContent = "";
+      continue;
+    }
+
+    if (todo.completed) {
+      badge.className = "todo-reminder-badge";
+      badge.textContent = `⏰ ${formatReminderTime(ms, now)} · 已完成`;
+      continue;
+    }
+
+    const status = reminderStatusClass(ms, now);
+    badge.className = `todo-reminder-badge${status ? ` ${status}` : ""}`;
+    badge.textContent = `⏰ ${formatReminderTime(ms, now)} · ${formatRelativeTime(
+      ms,
+      now,
+    )}`;
+  }
+}
+
+function showReminderToast(todo) {
+  if (!reminderToast || !reminderToastText) {
+    return;
+  }
+  reminderToastText.textContent = todo.text;
+  reminderToast.hidden = false;
+}
+
+function hideReminderToast() {
+  if (reminderToast) {
+    reminderToast.hidden = true;
+  }
+  if (reminderToastText) {
+    reminderToastText.textContent = "";
+  }
+  activeReminderId = null;
+}
+
+function sendBrowserNotification(todo) {
+  if (!("Notification" in window) || Notification.permission !== "granted") {
+    return;
+  }
+  try {
+    new Notification("待办提醒", {
+      body: todo.text,
+      tag: `codex-todo-${todo.id}`,
+    });
+  } catch {
+    // 某些浏览器或文件页面不允许创建系统通知。
+  }
+}
+
+function updateNotificationButton() {
+  if (!notificationToggle) {
+    return;
+  }
+
+  if (
+    !("Notification" in window) ||
+    typeof Notification.requestPermission !== "function"
+  ) {
+    notificationToggle.textContent = "浏览器不支持通知";
+    notificationToggle.disabled = true;
+    notificationToggle.classList.remove("granted");
+    return;
+  }
+
+  const permission = Notification.permission;
+  notificationToggle.classList.remove("granted");
+
+  if (permission === "granted") {
+    notificationToggle.textContent = "通知已开启";
+    notificationToggle.disabled = true;
+    notificationToggle.classList.add("granted");
+  } else if (permission === "denied") {
+    notificationToggle.textContent = "通知已被阻止";
+    notificationToggle.disabled = true;
+  } else {
+    notificationToggle.textContent = "开启浏览器通知";
+    notificationToggle.disabled = false;
+  }
+}
+
+function checkDueReminders() {
+  if (activeReminderId) {
+    return;
+  }
+
+  const now = Date.now();
+  const due = todos.find(
+    (todo) =>
+      !todo.completed &&
+      todo.reminderAt &&
+      !todo.reminded &&
+      new Date(todo.reminderAt).getTime() <= now,
+  );
+
+  if (!due) {
+    return;
+  }
+
+  activeReminderId = due.id;
+  due.reminded = true;
+  saveTodos();
+  updateNextReminder();
+  updateTaskReminderTimes();
+  showReminderToast(due);
+  sendBrowserNotification(due);
+}
+
 function visibleTodos() {
   if (currentFilter === "active") {
     return todos.filter((todo) => !todo.completed);
@@ -145,6 +465,9 @@ function render() {
     const item = document.createElement("li");
     item.className = `todo-item${todo.completed ? " completed" : ""}`;
 
+    const main = document.createElement("div");
+    main.className = "todo-main";
+
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.className = "todo-checkbox";
@@ -170,7 +493,34 @@ function render() {
     deleteButton.setAttribute("aria-label", `删除任务“${todo.text}”`);
     deleteButton.textContent = "删除";
 
-    item.append(checkbox, text, deleteButton);
+    main.append(checkbox, text, deleteButton);
+
+    const reminderRow = document.createElement("div");
+    reminderRow.className = "todo-reminder-row";
+
+    const reminderLabel = document.createElement("label");
+    reminderLabel.className = "reminder-row-label";
+    reminderLabel.htmlFor = `todo-reminder-${todo.id}`;
+    reminderLabel.textContent = "提醒时间";
+
+    const reminderEditor = document.createElement("input");
+    reminderEditor.type = "datetime-local";
+    reminderEditor.id = `todo-reminder-${todo.id}`;
+    reminderEditor.className = "todo-reminder-input";
+    reminderEditor.dataset.action = "set-reminder";
+    reminderEditor.dataset.id = todo.id;
+    reminderEditor.value = toDateTimeLocalValue(todo.reminderAt);
+    reminderEditor.setAttribute(
+      "aria-label",
+      `设置任务“${todo.text}”的提醒时间`,
+    );
+
+    const reminderBadge = document.createElement("span");
+    reminderBadge.className = "todo-reminder-badge";
+    reminderBadge.dataset.reminderId = todo.id;
+
+    reminderRow.append(reminderLabel, reminderEditor, reminderBadge);
+    item.append(main, reminderRow);
     list.append(item);
   }
 
@@ -183,6 +533,11 @@ function render() {
   progressBar.style.width = `${percent}%`;
   progressTrack.setAttribute("aria-valuenow", String(percent));
   clearCompletedButton.disabled = completed === 0;
+
+  updateClock();
+  updateNextReminder();
+  updateTaskReminderTimes();
+  checkDueReminders();
 }
 
 form.addEventListener("submit", (event) => {
@@ -192,12 +547,21 @@ form.addEventListener("submit", (event) => {
     return;
   }
 
+  const reminderAt = reminderInput
+    ? parseReminderInput(reminderInput.value)
+    : null;
+
   todos.unshift({
     id: createId(),
     text: text.slice(0, 120),
     completed: false,
+    reminderAt,
+    reminded: false,
   });
   input.value = "";
+  if (reminderInput) {
+    reminderInput.value = "";
+  }
   saveTodos();
   render();
   input.focus();
@@ -207,16 +571,38 @@ list.addEventListener("change", (event) => {
   const checkbox = event.target.closest(
     'input[type="checkbox"][data-action="toggle"]',
   );
-  if (!checkbox) {
+  if (checkbox) {
+    const todo = todos.find((item) => item.id === checkbox.dataset.id);
+    if (!todo) {
+      return;
+    }
+
+    todo.completed = checkbox.checked;
+    if (todo.completed && activeReminderId === todo.id) {
+      hideReminderToast();
+    }
+    saveTodos();
+    render();
     return;
   }
 
-  const todo = todos.find((item) => item.id === checkbox.dataset.id);
+  const reminderEditor = event.target.closest(
+    'input[data-action="set-reminder"]',
+  );
+  if (!reminderEditor) {
+    return;
+  }
+
+  const todo = todos.find((item) => item.id === reminderEditor.dataset.id);
   if (!todo) {
     return;
   }
 
-  todo.completed = checkbox.checked;
+  todo.reminderAt = parseReminderInput(reminderEditor.value);
+  todo.reminded = false;
+  if (activeReminderId === todo.id) {
+    hideReminderToast();
+  }
   saveTodos();
   render();
 });
@@ -229,6 +615,9 @@ list.addEventListener("click", (event) => {
     return;
   }
 
+  if (deleteButton.dataset.id === activeReminderId) {
+    hideReminderToast();
+  }
   todos = todos.filter((item) => item.id !== deleteButton.dataset.id);
   saveTodos();
   render();
@@ -247,7 +636,13 @@ for (const button of filterButtons) {
 }
 
 clearCompletedButton.addEventListener("click", () => {
+  const removesActiveReminder =
+    activeReminderId &&
+    todos.some((todo) => todo.id === activeReminderId && todo.completed);
   todos = todos.filter((todo) => !todo.completed);
+  if (removesActiveReminder) {
+    hideReminderToast();
+  }
   saveTodos();
   render();
 });
@@ -258,5 +653,76 @@ if (themeToggle) {
   });
 }
 
+if (reminderCompleteButton) {
+  reminderCompleteButton.addEventListener("click", () => {
+    if (!activeReminderId) {
+      hideReminderToast();
+      return;
+    }
+
+    const todo = todos.find((item) => item.id === activeReminderId);
+    if (todo) {
+      todo.completed = true;
+      todo.reminded = true;
+      saveTodos();
+    }
+    hideReminderToast();
+    render();
+  });
+}
+
+if (reminderSnoozeButton) {
+  reminderSnoozeButton.addEventListener("click", () => {
+    if (!activeReminderId) {
+      hideReminderToast();
+      return;
+    }
+
+    const todo = todos.find((item) => item.id === activeReminderId);
+    if (todo) {
+      todo.reminderAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+      todo.reminded = false;
+      saveTodos();
+    }
+    hideReminderToast();
+    render();
+  });
+}
+
+if (reminderDismissButton) {
+  reminderDismissButton.addEventListener("click", () => {
+    hideReminderToast();
+    checkDueReminders();
+  });
+}
+
+if (notificationToggle) {
+  notificationToggle.addEventListener("click", async () => {
+    try {
+      await Notification.requestPermission();
+    } catch {
+      // 当前页面环境可能不支持通知权限申请。
+    }
+    updateNotificationButton();
+  });
+}
+
 applyTheme(currentTheme(), false);
+updateNotificationButton();
 render();
+
+setInterval(() => {
+  updateClock();
+  updateNextReminder();
+  updateTaskReminderTimes();
+  checkDueReminders();
+}, 1000);
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    updateClock();
+    updateNextReminder();
+    updateTaskReminderTimes();
+    checkDueReminders();
+  }
+});

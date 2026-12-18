@@ -51,17 +51,47 @@
         </p>
       </header>
 
+      <section class="time-panel" aria-label="时间提醒">
+        <div class="clock-block">
+          <span class="clock-label">现在</span>
+          <strong id="current-time">--:--:--</strong>
+          <span id="current-date" class="clock-date"></span>
+        </div>
+        <div class="next-reminder-block" aria-live="polite">
+          <span class="clock-label">下一个提醒</span>
+          <strong id="next-reminder-title" class="next-reminder-title">
+            暂无待办提醒
+          </strong>
+          <span id="next-reminder-meta" class="next-reminder-meta">
+            添加任务时可以设置提醒时间
+          </span>
+        </div>
+        <button
+          type="button"
+          id="notification-toggle"
+          class="notification-toggle"
+        >
+          开启浏览器通知
+        </button>
+      </section>
+
       <section class="panel" aria-label="待办清单">
         <form id="todo-form" class="todo-form">
-          <label class="sr-only" for="todo-input">添加新任务</label>
-          <input
-            id="todo-input"
-            type="text"
-            maxlength="120"
-            placeholder="写下一个要做的事情..."
-            autocomplete="off"
-            required
-          />
+          <div class="field task-field">
+            <label for="todo-input">任务内容</label>
+            <input
+              id="todo-input"
+              type="text"
+              maxlength="120"
+              placeholder="写下一个要做的事情..."
+              autocomplete="off"
+              required
+            />
+          </div>
+          <div class="field reminder-field">
+            <label for="reminder-input">提醒时间（可选）</label>
+            <input id="reminder-input" type="datetime-local" />
+          </div>
           <button type="submit">添加</button>
         </form>
 
@@ -108,6 +138,33 @@
         数据保存在本机浏览器 · 用于测试 GitHub 插件
       </footer>
     </main>
+
+    <div
+      id="reminder-toast"
+      class="reminder-toast"
+      role="alert"
+      aria-live="assertive"
+      hidden
+    >
+      <div class="reminder-toast-body">
+        <span class="reminder-toast-icon" aria-hidden="true">⏰</span>
+        <div>
+          <p class="reminder-toast-label">待办提醒</p>
+          <p id="reminder-toast-text" class="reminder-toast-text"></p>
+        </div>
+      </div>
+      <div class="reminder-toast-actions">
+        <button type="button" id="reminder-complete" class="toast-btn primary">
+          完成任务
+        </button>
+        <button type="button" id="reminder-snooze" class="toast-btn">
+          10 分钟后再提醒
+        </button>
+        <button type="button" id="reminder-dismiss" class="toast-btn ghost">
+          知道了
+        </button>
+      </div>
+    </div>
 
     <script src="app.js"></script>
   </body>
